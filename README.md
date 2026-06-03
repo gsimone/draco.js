@@ -55,6 +55,31 @@ const geometry = await new DRACOLoader().loadAsync( 'model.drc' ); // BufferGeom
 (readable ESM) and `build/DRACOLoader.min.js` (minified), with `three` kept
 external. Prebuilt copies are checked in.
 
+## Benchmark
+
+`npm run benchmark:draco` runs the sample `.glb` files through both this
+project's JavaScript decoder and the `draco3d` WASM decoder, then saves timing
+data to `benchmarks/draco-latest.json`.
+
+```sh
+node scripts/benchmark-draco.mjs path/to/models --runs 20 --warmup 3 --out benchmarks/run.json
+```
+
+The input may be a `.glb`, `.gltf`, `.drc`, or a directory. Directory runs include
+`.glb` and `.gltf` files by default; pass `--include-drc` to include standalone
+Draco files too.
+
+`npm run benchmark:browser` opens a local browser benchmark that measures
+time-to-first-decompression with asset network parity: the selected asset bytes
+are fetched once and reused for both decoders, while each decoder pays its own
+browser delivery, worker/WASM initialization, and first decode cost. The page
+renders a waterfall of network and work spans, and saves the same data to
+`benchmarks/draco-browser-latest.json`.
+
+```sh
+node scripts/benchmark-draco-browser.mjs samples/duck.glb --open --once
+```
+
 ## Correctness
 
 Output is validated against Google's reference `draco3d` WASM decoder: every

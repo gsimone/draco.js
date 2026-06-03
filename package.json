@@ -5,7 +5,13 @@
   "repository": { "type": "git", "url": "git+https://github.com/mrdoob/draco.js.git" },
   "license": "MIT",
   "scripts": {
-    "build": "rollup -c"
+    "build": "rollup -c",
+    "benchmark:draco": "node scripts/benchmark-draco.mjs samples --out benchmarks/draco-latest.json",
+    "benchmark:browser": "node scripts/benchmark-draco-browser.mjs samples --out benchmarks/draco-browser-latest.json --open --once",
+    "benchmark:versions": "node scripts/benchmark-versions.mjs",
+    "verify": "node scripts/verify-decoder.mjs",
+    "profile": "node scripts/profile-draco.mjs",
+    "snapshot": "node scripts/snapshot-decoder.mjs"
   },
   "dependencies": {
     "draco3d": "^1.5.7",

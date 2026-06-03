@@ -10,6 +10,13 @@ CLAUDE.md
 .claude/
 .DS_Store
 
+# Generated benchmark result artifacts (regenerate via npm run benchmark:*).
+# The frozen decoder snapshots under benchmarks/versions/ ARE tracked.
+benchmarks/draco-latest.json
+benchmarks/draco-browser-latest.json
+benchmarks/versions-latest.json
+benchmarks/browser-first-decompression.html
+
 # Leftovers from the upstream Draco C++ repo template
 .clang-format
 .cmake-format.py
