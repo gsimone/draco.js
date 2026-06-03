@@ -1093,8 +1093,19 @@ class MeshAttributeIndicesEncodingData {
     // parallelogram/texcoord/normal prediction lookup; values are non-negative
     // data indices, so keeping it typed keeps those hot reads monomorphic.
     this._vertexToEncodedAttributeValueIndexMap = new Int32Array(numVertices);
-    this._encodedAttributeValueIndexToCornerMap = [];
+    // Preallocated backing for the corner map (was a plain Array grown by push()
+    // per vertex). numVertices is the exact upper bound on visited vertices, so
+    // the observer writes by counter and finalizeTraversal() trims it to the
+    // exact length downstream reads via dataToCornerMap.length.
+    this._encodedAttributeValueIndexToCornerMap = new Int32Array(numVertices);
     this._numValues = 0;
+  }
+
+  // Trims the corner map to the number of values actually written, so consumers
+  // (prediction schemes) see the correct .length. Called once after traversal.
+  finalizeTraversal() {
+    this._encodedAttributeValueIndexToCornerMap =
+      this._encodedAttributeValueIndexToCornerMap.subarray(0, this._numValues);
   }
 
   // Adopts a traversal result computed for an identical corner table, avoiding a

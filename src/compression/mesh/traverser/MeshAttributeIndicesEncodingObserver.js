@@ -15,19 +15,16 @@ class MeshAttributeIndicesEncodingObserver {
   onNewFaceVisited(/* face */) {}
 
   onNewVertexVisited(vertex, corner) {
-    const faceIndex = (corner / 3) | 0;
-    const localIndex = corner - faceIndex * 3;
-    const pointId = this._mesh.faceVertex(faceIndex, localIndex);
-    // Append the visited attribute to the encoding order.
-    this._sequencer.addPointId(pointId);
-
-    // Keep track of visited corners.
-    this._encodingData.encodedAttributeValueIndexToCornerMap.push(corner);
-
-    this._encodingData.vertexToEncodedAttributeValueIndexMap[vertex] =
-      this._encodingData.numValues;
-
-    this._encodingData.numValues++;
+    const ed = this._encodingData;
+    const n = ed._numValues;
+    // corner == faceIndex * 3 + localIndex, and faces_[corner] is that corner's
+    // point id — so this is mesh.faceVertex((corner/3)|0, corner%3) without the
+    // dispatch or the divide/modulo.
+    this._sequencer.addPointId(this._mesh.faces_[corner]);
+    // Index writes into preallocated Int32Arrays (were Array.push / getter+setter).
+    ed._encodedAttributeValueIndexToCornerMap[n] = corner;
+    ed._vertexToEncodedAttributeValueIndexMap[vertex] = n;
+    ed._numValues = n + 1;
   }
 
 }

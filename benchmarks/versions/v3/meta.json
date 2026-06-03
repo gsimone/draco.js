@@ -1,0 +1,7 @@
+{
+  "name": "v3",
+  "description": "de-churn attribute traversal/sequencer (typed-array accumulators, inlined faces_[corner])",
+  "gitCommit": "edb849a",
+  "gitDirty": true,
+  "createdAt": "2026-06-03T13:12:54.232Z"
+}

@@ -10,6 +10,7 @@ class MeshTraversalSequencer {
     this._encodingData = encodingData;
     this._traverser = null;
     this._outPointIds = [];
+    this._outPointIdsCount = 0;
     // Optional per-decode cache, keyed by corner table, shared across the
     // attribute decoders of one mesh (see MeshEdgebreakerDecoderImpl).
     this._traversalCache = traversalCache;
@@ -36,10 +37,17 @@ class MeshTraversalSequencer {
       }
     }
 
-    this._outPointIds = [];
+    // Preallocate the point-id output to the exact upper bound (one entry per
+    // visited vertex) and fill by counter, instead of growing a plain Array via
+    // push() per vertex. Trimmed to the written count below so consumers reading
+    // pointIds.length still see the right value.
+    this._outPointIds = new Int32Array(cornerTable.numVertices());
+    this._outPointIdsCount = 0;
     if (!this._generateSequenceInternal()) {
       return false;
     }
+    this._outPointIds = this._outPointIds.subarray(0, this._outPointIdsCount);
+    this._encodingData.finalizeTraversal();
 
     if (this._traversalCache) {
       this._traversalCache.set(cornerTable, {
@@ -57,7 +65,7 @@ class MeshTraversalSequencer {
   }
 
   addPointId(pointId) {
-    this._outPointIds.push(pointId);
+    this._outPointIds[this._outPointIdsCount++] = pointId;
   }
 
   updatePointToAttributeIndexMapping(attribute) {
@@ -91,9 +99,6 @@ class MeshTraversalSequencer {
   }
 
   _generateSequenceInternal() {
-    // Preallocate.
-    this._outPointIds.length = 0;
-
     this._traverser.onTraversalStart();
     const numFaces = this._traverser.cornerTable().numFaces();
     for (let i = 0; i < numFaces; ++i) {
