@@ -1,0 +1,7 @@
+{
+  "name": "v2",
+  "description": "bulk attribute extraction (PointAttribute.convertAllValues)",
+  "gitCommit": "edb849a",
+  "gitDirty": true,
+  "createdAt": "2026-06-03T12:50:32.389Z"
+}

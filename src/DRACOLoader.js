@@ -285,22 +285,12 @@ class DRACOLoader extends Loader {
 
 		const numComponents = attribute.numComponents;
 		const array = new OutputTypedArray( numPoints * numComponents );
-		const temp = new Array( numComponents );
 
-		for ( let i = 0; i < numPoints; i ++ ) {
-
-			const attIndex = attribute.mappedIndex( i );
-			attribute.convertValue( attIndex, temp );
-
-			const offset = i * numComponents;
-
-			for ( let j = 0; j < numComponents; j ++ ) {
-
-				array[ offset + j ] = temp[ j ];
-
-			}
-
-		}
+		// Bulk extraction: hoists the cached view + mapping out of the per-point
+		// method dispatch, with a contiguous TypedArray.set() fast path for the
+		// common identity-mapped, packed case. (Was a per-point convertValue()
+		// into a boxed temp array.)
+		attribute.convertAllValues( numPoints, array );
 
 		return array;
 

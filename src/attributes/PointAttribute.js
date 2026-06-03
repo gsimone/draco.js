@@ -194,6 +194,68 @@ class PointAttribute extends GeometryAttribute {
     }
   }
 
+  // Bulk-extracts the first |numPoints| mapped values into |outArray| (a typed
+  // array of length numPoints * numComponents). Equivalent to calling
+  // convertValue(mappedIndex(i), …) per point, but hoists the cached typed-array
+  // view and the mapping out of the per-point method dispatch, and collapses the
+  // common identity-mapped, tightly-packed, 4-byte case into a single
+  // TypedArray.set(). Falls back to the per-point convertValue() path for the
+  // rare sub-4-byte source types so behavior stays bit-identical.
+  convertAllValues(numPoints, outArray) {
+    const nc = this._numComponents;
+    const dt = this._dataType;
+    const bufData = this._buffer.data;
+
+    let view;
+    if (dt === DataType.FLOAT32) {
+      if (this._cachedFloat32View === undefined || this._cachedFloat32Buffer !== bufData.buffer) {
+        this._cachedFloat32Buffer = bufData.buffer;
+        this._cachedFloat32View = new Float32Array(bufData.buffer);
+      }
+      view = this._cachedFloat32View;
+    } else if (dt === DataType.INT32) {
+      if (this._cachedInt32View === undefined || this._cachedInt32Buffer !== bufData.buffer) {
+        this._cachedInt32Buffer = bufData.buffer;
+        this._cachedInt32View = new Int32Array(bufData.buffer);
+      }
+      view = this._cachedInt32View;
+    } else if (dt === DataType.UINT32) {
+      if (this._cachedUint32View === undefined || this._cachedUint32Buffer !== bufData.buffer) {
+        this._cachedUint32Buffer = bufData.buffer;
+        this._cachedUint32View = new Uint32Array(bufData.buffer);
+      }
+      view = this._cachedUint32View;
+    } else {
+      // Sub-4-byte source types (INT8/UINT8/INT16/UINT16/FLOAT64): keep the
+      // exact per-point path. These are not on the hot meshes.
+      const temp = new Array(nc);
+      let o = 0;
+      for (let i = 0; i < numPoints; ++i) {
+        this.convertValue(this.mappedIndex(i), temp);
+        for (let j = 0; j < nc; ++j) outArray[o++] = temp[j];
+      }
+      return;
+    }
+
+    // Element offset of attribute entry 0, and per-entry stride, in 4-byte units.
+    const elemBase = (bufData.byteOffset + this._byteOffset) >> 2;
+    const strideElems = this._byteStride >> 2;
+
+    // Fast path: identity mapping + packed stride → one contiguous copy.
+    if (this._identityMapping && strideElems === nc) {
+      outArray.set(view.subarray(elemBase, elemBase + numPoints * nc));
+      return;
+    }
+
+    const idMap = this._identityMapping ? null : this._indicesMap;
+    let o = 0;
+    for (let i = 0; i < numPoints; ++i) {
+      const attIndex = idMap === null ? i : idMap[i];
+      const s = elemBase + attIndex * strideElems;
+      for (let j = 0; j < nc; ++j) outArray[o++] = view[s + j];
+    }
+  }
+
   // Copies attribute data from the provided source attribute.
   copyFrom(srcAtt) {
     if (this.buffer === null) {
