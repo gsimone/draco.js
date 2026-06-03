@@ -211,16 +211,43 @@ real cost is the random-access reads (`vertexToDataMap[cornerToVertex[…]]`,
 `inData[…]`) — cache misses that fusion can't remove. The prediction transforms
 are memory-bound, not call-bound.
 
+## v4 attempt #3 — slot-indexed rANS decode table (research-informed, REJECTED)
+
+The biggest single hotspot is `decodeSymbols` (rANS, ~20%). Researched the rANS
+literature (ryg's "rANS in practice", ryg_rans, the interleaved-entropy-coders
+paper, Draco's rans.decoding spec) for a decode-side win:
+
+- **Interleaved / SIMD rANS** (the headline speedups) require the *encoder* to
+  interleave independent streams — Draco's bitstream is fixed — and JS has no
+  SIMD. Not applicable.
+- Tried the one single-stream idea: a **slot-indexed decode table** so the state
+  update reads `freq[rem]`/`cumBase[rem]` directly (one cache line, interleaved)
+  instead of the dependent `lut[rem] → symbol → prob[symbol]` chain.
+
+**Result:** byte-identical to WASM, but **0.7% slower** overall (kira −6.1%,
+LittlestTokyo −3.3%) at high confidence (20 runs × 6 rounds). **Reverted.**
+
+Why it lost — and it's instructive: our existing table is already the
+cache-optimal layout. `prob[symbol]`/`cumProb[symbol]` are tiny (`numSymbols`
+entries) and stay L1-resident, so the "dependent" loads are nearly free; the
+slot-indexed tables are `ransPrecision`-sized (up to 2^20) and accessed at random
+`rem`, so they trade cheap cached loads for expensive random ones. The
+dependency-chain shortening can't pay for the worse cache behaviour. The research
+confirmed the structure we already had is the recommended one.
+
 ## Conclusion: v3 is the practical floor (~1.20× WASM)
 
-Two rigorous attempts past v3 (corner-table micro-opts, prediction fusion) both
-came back within noise. The remaining cost is split between work that's
-*fundamental* (entropy must use JS doubles where its arithmetic overflows 32 bits)
-and work that's *memory-latency-bound* (random-access connectivity + prediction
-reads). Neither yields to scalar micro-optimization. Beating 1.20× would require
-either SIMD (not available in plain JS) or an algorithmic restructure for cache
-locality (high risk, uncertain payoff). **Recommendation: lock in v3** and update
-the README's "~1.4–1.6×" claim to the measured ~1.20×.
+Three rigorous attempts past v3 — corner-table micro-opts, parallelogram+Wrap
+fusion, and a research-informed slot-indexed rANS table — all came back within
+noise or slightly negative. The remaining cost is split between work that's
+*fundamental* (entropy must use JS doubles where its arithmetic overflows 32 bits;
+SIMD/interleaved rANS need encoder cooperation + hardware JS lacks) and work
+that's *memory-latency-bound* (random-access connectivity + prediction reads).
+Neither yields to scalar micro-optimization, and the hot paths already use the
+cache-optimal data layouts. Beating ~1.20× would require SIMD (not available in
+plain JS) or Web Worker parallelism across primitives (a different axis — real
+apps, not single-payload latency). **Recommendation: lock in v3** and update the
+README's "~1.4–1.6×" claim to the measured ~1.20×.
 
 ## Rejected: corner-index arithmetic micro-opt
 
